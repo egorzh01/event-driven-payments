@@ -5,8 +5,6 @@ from typing import TYPE_CHECKING, Protocol
 if TYPE_CHECKING:
     from contextlib import AbstractAsyncContextManager
 
-    from pydantic import HttpUrl
-
     from event_driven_payments.application.events import BaseEvent
     from event_driven_payments.domain.entities import PaymentId
     from event_driven_payments.domain.entities.payment import Payment
@@ -33,5 +31,5 @@ class IEventBus(Protocol):
     async def publish(self, event: BaseEvent) -> None: ...
 
 
-class HTTPClient(Protocol):
-    async def get(self, url: HttpUrl, params: dict[str, str]) -> None: ...
+class IHttpClient(Protocol):
+    async def get(self, url: str, params: dict[str, str]) -> None: ...

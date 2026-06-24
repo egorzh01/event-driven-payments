@@ -1,10 +1,9 @@
 from __future__ import annotations
 
-import asyncio
+import logging
 
-from aio_pika import logger
 from dishka.integrations.faststream import FromDishka, inject
-from faststream.rabbit import RabbitExchange, RabbitQueue, RabbitRouter
+from faststream.rabbit import RabbitExchange, RabbitMessage, RabbitQueue, RabbitRouter
 
 from event_driven_payments.application.errors import (
     PaymentAlreadyProcessedError,
@@ -22,16 +21,18 @@ dlx = RabbitExchange(
     auto_delete=False,
     durable=True,
 )
+
 dlq = RabbitQueue(
     "payments.new.dlq",
     auto_delete=False,
     durable=True,
+    routing_key="payments.dlx",
 )
 
 
 @router.subscriber(queue=dlq, exchange=dlx)
-async def handle_dlq(data: NewPaymentEventData) -> None:
-    logger.error("Message moved to DLQ", extra={"message": data})
+async def handle_dlq(msg: RabbitMessage) -> None:
+    logging.error("Message moved to DLQ: %s", msg)
 
 
 main_queue = RabbitQueue(
@@ -51,21 +52,9 @@ async def process_payments(
     data: NewPaymentEventData,
     uc: FromDishka[ProcessPaymentUC],
 ) -> None:
-    for exponent in range(1, 4):
-        try:
-            await uc(data.payment_id)
-            return
-        except PaymentAlreadyProcessedError:
-            return
-        except PaymentProcessingError:
-            logger.warning(
-                "Payment processing failed",
-                extra={
-                    "payment_id": data.payment_id,
-                    "attempt": exponent,
-                    "error": "Payment processing failed",
-                },
-            )
-            await asyncio.sleep(2**exponent)
-
     raise PaymentProcessingError
+    try:
+        await uc(data.payment_id)
+        return
+    except PaymentAlreadyProcessedError:
+        return

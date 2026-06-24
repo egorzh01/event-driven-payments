@@ -35,7 +35,7 @@ class PostgresConfig(BaseSettings):
         validation_alias="POSTGRES_PASSWORD",
     )
     db_name: str = Field(
-        default="docsbox",
+        default="postgres",
         validation_alias="POSTGRES_DB",
     )
 
@@ -57,7 +57,7 @@ class RabbitMQConfig(BaseSettings):
     )
     username: str = Field(
         default="guest",
-        validation_alias="RABBITMQ_USER",
+        validation_alias="RABBITMQ_USERNAME",
     )
     password: str = Field(
         default="guest",

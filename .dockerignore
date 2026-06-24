@@ -1,0 +1,6 @@
+.vscode
+migrations
+.env
+.gitignore
+.pre-commit-config.yaml
+.alembic.inis

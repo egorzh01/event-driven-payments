@@ -14,6 +14,7 @@ from starlette.middleware.gzip import GZipMiddleware
 from event_driven_payments.application.errors import AppError
 from event_driven_payments.cmd.configs import ApiConfig, PostgresConfig
 from event_driven_payments.cmd.dishka_providers import (
+    HTTPClientProvider,
     PresentersProvider,
     RepositoriesProvider,
     SQLAlchemyProvider,
@@ -89,20 +90,6 @@ def create_app(
         )
         return response
 
-    @app.middleware("http")
-    async def auth(
-        request: Request,
-        call_next: RequestResponseEndpoint,
-    ) -> Response:
-        if not request.headers.get("X-API-Key"):
-            return JSONResponse(
-                status_code=401,
-                content={
-                    "detail": {"code": "UNAUTHORIZED"},
-                },
-            )
-        return await call_next(request)
-
     # __________________________ Routers __________________________ #
     app.include_router(
         router=api_router,
@@ -117,6 +104,7 @@ def create_production_app() -> FastAPI:
         RepositoriesProvider(),
         SQLAlchemyProvider(),
         PresentersProvider(),
+        HTTPClientProvider(),
         UseCasesProvider(),
         FastapiProvider(),
         context={

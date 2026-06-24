@@ -6,6 +6,7 @@ from random import randint
 from typing import TYPE_CHECKING
 
 from event_driven_payments.application.errors import (
+    PaymentAlreadyProcessedError,
     PaymentNotFoundError,
     PaymentProcessingError,
     PaymentWebhookError,
@@ -14,7 +15,7 @@ from event_driven_payments.domain.entities.payment import PaymentStatus
 
 if TYPE_CHECKING:
     from event_driven_payments.application.interfaces import (
-        HTTPClient,
+        IHttpClient,
         IPaymentRepository,
         ITransactionManager,
     )
@@ -27,7 +28,7 @@ class ProcessPaymentUC:
         self,
         transaction_manager: ITransactionManager,
         payment_repo: IPaymentRepository,
-        http_client: HTTPClient,
+        http_client: IHttpClient,
     ) -> None:
         self._tm = transaction_manager
         self._http_client = http_client
@@ -41,7 +42,7 @@ class ProcessPaymentUC:
         if not payment:
             raise PaymentNotFoundError()
         if payment.status != PaymentStatus.PENDING:
-            raise PaymentProcessingError()
+            raise PaymentAlreadyProcessedError()
         async with self._tm.with_transaction():
             try:
                 await self._process_payment(payment)

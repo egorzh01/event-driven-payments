@@ -1,0 +1,70 @@
+services:
+  api:
+    <<: &main
+      build:
+        context: .
+        dockerfile: Dockerfile
+    env_file: .env
+    command: ["uvicorn", "event_driven_payments.cmd.api:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+
+    restart: "always"
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_started
+    volumes:
+      - ./src:/event-driven-payments/src
+
+  consumer:
+    <<: *main
+    env_file: .env
+    command: ["faststream", "run", "event_driven_payments.cmd.consumer:consumer"]
+
+    depends_on:
+      postgres:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+
+  outbox-processor:
+    <<: *main
+    command: ["python", "-m", "event_driven_payments.cmd.outbox_processor"]
+    env_file: .env
+
+    depends_on:
+      postgres:
+        condition: service_started
+      rabbitmq:
+        condition: service_healthy
+
+  rabbitmq:
+    image: rabbitmq:management-alpine
+    env_file: .env
+    restart: "always"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+
+  postgres:
+    image: postgres:18-alpine
+    env_file: .env
+    restart: "always"
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql
+
+volumes:
+  postgres_data:
+    driver: local
+  rabbitmq_data:
+    driver: local

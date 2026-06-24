@@ -3,7 +3,7 @@ from __future__ import annotations
 from decimal import Decimal
 from typing import TYPE_CHECKING
 
-from pydantic import BaseModel, Field, HttpUrl
+from pydantic import BaseModel, Field
 
 from event_driven_payments.application.errors import PaymentAlreadyExistsError
 from event_driven_payments.application.events import (
@@ -28,7 +28,7 @@ class CreatePaymentUCRequest(BaseModel):
     currency: Currency
     description: str
     metadata: dict
-    webhook_url: HttpUrl
+    webhook_url: str
 
 
 class CreatePaymentUC:

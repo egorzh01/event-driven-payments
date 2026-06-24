@@ -5,6 +5,7 @@ import logging
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
+from pamqp.commands import Basic
 from sqlalchemy import select
 
 from event_driven_payments.infrastructure.sqlalchemy.models.outbox_event import (
@@ -14,6 +15,7 @@ from event_driven_payments.infrastructure.sqlalchemy.models.outbox_event import 
 if TYPE_CHECKING:
     from faststream.rabbit import RabbitBroker
     from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
 
 logger = logging.getLogger(__name__)
 
@@ -43,19 +45,36 @@ class OutboxProcessor:
                     events = result.all()
 
                     if not events:
+                        logger.info("No outbox events to process.")
                         await asyncio.sleep(1)
                         continue
-
+                    published_count = 0
                     for event in events:
-                        await self._broker.publish(
-                            message=event.data,
-                            queue=event.event_type,  # Имя очереди динамическое
-                            mandatory=True,
-                        )
-                        event.published_at = datetime.now(UTC)
-                    logger.info(f"Successfully published {len(events)} outbox events.")
+                        try:
+                            result = await self._broker.publish(
+                                message=event.data,
+                                queue=event.event_type,
+                                mandatory=True,
+                                timeout=5.0,
+                            )
+                            if isinstance(result, Basic.Ack):
+                                published_count += 1
+                                event.published_at = datetime.now(UTC)
+                            else:
+                                logger.error(
+                                    "Message was not acknowledged by RabbitMQ. Result=%r",
+                                    result,
+                                )
+                        except Exception as exc:
+                            logger.exception(
+                                "Failed to publish outbox event",
+                                exc_info=exc,
+                            )
+                            continue
+                    logger.info(
+                        f"Successfully published {published_count}/{len(events)} outbox events.",
+                    )
 
             except Exception as exc:
                 logger.exception("Failed to process outbox events batch", exc_info=exc)
-            finally:
-                await asyncio.sleep(0.1)
+                await asyncio.sleep(1)

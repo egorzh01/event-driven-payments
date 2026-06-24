@@ -6,7 +6,7 @@ from enum import StrEnum
 from typing import Self
 from uuid import UUID
 
-from pydantic import BaseModel, Field, HttpUrl, model_validator
+from pydantic import BaseModel, Field, model_validator
 from uuid_utils import uuid7
 
 from event_driven_payments.domain.entities import BASE_ENTITY_CONFIG, PaymentId
@@ -24,8 +24,6 @@ class PaymentStatus(StrEnum):
     FAILED = "failed"
 
 
-# Я не поклонник бойлерплейта, поэтому чистый dataclass для доменных сущностей я не использую
-# Но могу если нужно # noqa: RUF003
 class Payment(BaseModel):
     model_config = {
         **BASE_ENTITY_CONFIG,
@@ -44,7 +42,7 @@ class Payment(BaseModel):
     idempotency_key: str = Field(
         frozen=True,
     )
-    webhook_url: HttpUrl | None
+    webhook_url: str
     created_at: datetime = Field(
         frozen=True,
         default_factory=lambda: datetime.now(UTC),
